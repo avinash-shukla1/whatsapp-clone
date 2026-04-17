@@ -20,7 +20,7 @@ const ProfileDrawer = ({ onClose }) => {
   const saveProfile = async (updates) => {
     setLoading(true);
     try {
-      const res = await axios.put('http://localhost:5000/api/auth/profile', updates, {
+      const res = await axios.put('https://whatsapp-clone-2fxv.onrender.com/api/auth/profile', updates, {
         headers: { Authorization: `Bearer ${user?.token || localStorage.getItem('token')}` }
       });
       // Merge updated fields back into our context map

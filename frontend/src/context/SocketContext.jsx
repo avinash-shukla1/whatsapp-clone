@@ -15,7 +15,7 @@ export const SocketContextProvider = ({ children }) => {
 
   useEffect(() => {
     if (user) {
-      const socketInstance = io("http://localhost:5000", {
+      const socketInstance = io("https://whatsapp-clone-2fxv.onrender.com", {
         query: {
           userId: user._id || user.id, // Handles both local auth ID and JWT standard _id
         },

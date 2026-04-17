@@ -12,7 +12,7 @@ const ChatList = ({ selectedChat, onSelectChat }) => {
     const fetchUsers = async () => {
       try {
         const token = user?.token || localStorage.getItem('token');
-        const res = await axios.get('http://localhost:5000/api/users', {
+        const res = await axios.get('https://whatsapp-clone-2fxv.onrender.com/api/users', {
           headers: { Authorization: `Bearer ${token}` }
         });
         

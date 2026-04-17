@@ -33,7 +33,7 @@ const OTP = ({ phoneNumber, onBack, onLoginSuccess }) => {
     setError('');
 
     try {
-      const res = await fetch("http://localhost:5000/api/auth/verify-otp", {
+      const res = await fetch("https://whatsapp-clone-2fxv.onrender.com/api/auth/verify-otp", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -63,7 +63,7 @@ const OTP = ({ phoneNumber, onBack, onLoginSuccess }) => {
     setError('');
     
     try {
-      const res = await fetch("http://localhost:5000/api/auth/resend-otp", {
+      const res = await fetch("https://whatsapp-clone-2fxv.onrender.com/api/auth/resend-otp", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -20,7 +20,7 @@ const Chat = () => {
     const getMessages = async () => {
       if (!selectedChat) return;
       try {
-        const res = await axios.get(`http://localhost:5000/api/messages/${selectedChat._id || selectedChat.id}`, {
+        const res = await axios.get(`https://whatsapp-clone-2fxv.onrender.com/api/messages/${selectedChat._id || selectedChat.id}`, {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
         setMessages(res.data);
@@ -35,7 +35,7 @@ const Chat = () => {
     if (!text.trim()) return;
 
     try {
-      const res = await axios.post(`http://localhost:5000/api/messages/send/${selectedChat._id || selectedChat.id}`, {
+      const res = await axios.post(`https://whatsapp-clone-2fxv.onrender.com/api/messages/send/${selectedChat._id || selectedChat.id}`, {
         message: text
       }, {
         headers: { Authorization: `Bearer ${user?.token}` }
