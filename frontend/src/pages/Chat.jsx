@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useRef } from 'react';
 import axios from 'axios';
 import ChatList from '../components/ChatList';
 import ProfileDrawer from '../components/ProfileDrawer';
@@ -12,27 +12,61 @@ const Chat = () => {
   const [selectedChat, setSelectedChat] = useState(null);
   const [showProfileDrawer, setShowProfileDrawer] = useState(false);
   const { user } = useContext(AuthContext);
+  const endOfMessages = useRef(null);
+  const activeChatId = useRef(null);
+  const selectedId = selectedChat?._id || selectedChat?.id;
+  const visibleMessages = messages.filter((message) =>
+    message.senderId === selectedId || message.receiverId === selectedId
+  );
+  const [requestError, setRequestError] = useState('');
+  const [loadingMessages, setLoadingMessages] = useState(false);
 
   // Hook to listen to socket incoming messages
   useListenMessages(setMessages);
 
   useEffect(() => {
+    if (!selectedChat) return;
+    let active = true;
     const getMessages = async () => {
-      if (!selectedChat) return;
+      setLoadingMessages(true);
+      setRequestError('');
       try {
         const res = await axios.get(`https://whatsapp-clone-2fxv.onrender.com/api/messages/${selectedChat._id || selectedChat.id}`, {
           headers: { Authorization: `Bearer ${user?.token}` }
         });
-        setMessages(res.data);
+        if (active) {
+          const history = res.data;
+          setMessages((previous) => {
+            const received = new Set(history.map((message) => message._id));
+            return [...history, ...previous.filter((message) => !received.has(message._id))];
+          });
+        }
       } catch (error) {
+        if (active) setRequestError('Could not load this conversation.');
         console.error("Failed to fetch messages", error);
+      } finally {
+        if (active) setLoadingMessages(false);
       }
     };
     getMessages();
+    return () => { active = false; };
   }, [selectedChat, user?.token]);
 
+  useEffect(() => {
+    endOfMessages.current?.scrollIntoView({ block: 'end' });
+  }, [visibleMessages.length]);
+
+  const selectChat = (chat) => {
+    activeChatId.current = chat._id || chat.id;
+    setMessages([]);
+    setRequestError('');
+    setLoadingMessages(true);
+    setSelectedChat(chat);
+  };
+
   const sendMessage = async (text) => {
-    if (!text.trim()) return;
+    if (!text.trim() || !selectedChat) return false;
+    setRequestError('');
 
     try {
       const res = await axios.post(`https://whatsapp-clone-2fxv.onrender.com/api/messages/send/${selectedChat._id || selectedChat.id}`, {
@@ -42,113 +76,64 @@ const Chat = () => {
       });
       
       const newMessage = res.data;
-      setMessages([...messages, newMessage]);
+      if (activeChatId.current === selectedId) {
+        setMessages((previous) => previous.some((message) => message._id === newMessage._id) ? previous : [...previous, newMessage]);
+      }
+      return true;
     } catch (error) {
       console.error("Failed to send message", error);
+      if (activeChatId.current === selectedId) setRequestError("Message not sent. Please try again.");
+      return false;
     }
   };
 
   return (
-    <div className="flex h-screen bg-whatsapp-dark overflow-hidden">
-      
-      {/* Sidebar Nav Rail */}
-      <div className="w-[68px] min-w-[68px] h-full flex flex-col items-center py-4 bg-[#111a20] justify-between border-r border-slate-700 z-10 shadow-lg">
-        {/* Top Icons */}
-        <div className="flex flex-col gap-7 w-full items-center">
-          <div className="relative cursor-pointer opacity-100 mb-2">
-            <div className="text-2xl text-slate-300 hover:text-white transition">💬</div>
-            <span className="absolute -top-1.5 -right-2 bg-whatsapp-green text-black text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center border-2 border-[#111a20] px-1">
-              61
-            </span>
-          </div>
-          <button className="text-xl text-slate-400 hover:text-white transition cursor-pointer">📞</button>
-          <button className="text-xl text-slate-400 hover:text-white transition cursor-pointer mt-1">⭕</button>
-          <button className="text-xl text-slate-400 hover:text-white transition cursor-pointer mt-1">👥</button>
-          
-          <div className="w-10 border-b border-slate-700/60 my-2"></div>
-          
-          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-cyan-400 to-purple-500 p-[2px] cursor-pointer cursor-pulse mt-1 hover:scale-105 transition-transform shadow-[0_0_15px_rgba(45,212,191,0.4)]">
-            <div className="w-full h-full bg-[#111a20] rounded-full"></div>
-          </div>
-        </div>
-
-        {/* Bottom Icons */}
-        <div className="flex flex-col gap-5 w-full items-center mb-2">
-          <button className="text-xl text-slate-400 hover:text-white transition cursor-pointer">🗃️</button>
-          <div className="w-8 border-b border-slate-700/60 my-2"></div>
-          
-          <div 
-            onClick={() => setShowProfileDrawer(true)}
-            title={user?.name || "Profile"}
-            className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-sm shadow-md cursor-pointer hover:ring-2 hover:ring-whatsapp-green transition-all mb-1 overflow-hidden"
-          >
-            {user?.avatar || '👤'}
-          </div>
-        </div>
-      </div>
-
-      {showProfileDrawer ? (
-        <ProfileDrawer onClose={() => setShowProfileDrawer(false)} />
-      ) : (
-        <ChatList selectedChat={selectedChat} onSelectChat={setSelectedChat} />
-      )}
-      
-      <div className="flex-1 flex flex-col bg-gradient-to-b from-slate-900 via-whatsapp-dark to-whatsapp-darker overflow-hidden">
+    <main className="chat-workspace">
+      <aside className={`contacts-pane ${selectedChat ? 'contacts-pane-selected' : ''}`} aria-label="Contacts and profile">
+        {showProfileDrawer ? (
+          <ProfileDrawer onClose={() => setShowProfileDrawer(false)} />
+        ) : (
+          <ChatList selectedChat={selectedChat} onSelectChat={selectChat} onOpenProfile={() => setShowProfileDrawer(true)} />
+        )}
+      </aside>
+      <section className={`conversation ${selectedChat ? 'conversation-selected' : ''}`} aria-label="Conversation">
         {selectedChat ? (
           <>
-            {/* Header */}
-            <div className="px-6 py-4 bg-slate-800 bg-opacity-40 border-b border-slate-700 flex justify-between items-center gap-5 backdrop-blur-sm">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-whatsapp-green to-emerald-500 rounded-full flex items-center justify-center text-2xl shadow-lg">
-                  {selectedChat.avatar}
-                </div>
-                <div>
-                  <h2 className="text-lg font-medium text-white">{selectedChat.name}</h2>
-                  <p className="text-xs text-emerald-400">● Online</p>
-                </div>
+            <header className="conversation-header">
+              <button type="button" className="mobile-back" onClick={() => { activeChatId.current = null; setSelectedChat(null); }}>
+                <span aria-hidden="true">←</span> Chats
+              </button>
+              <span className="contact-avatar" aria-hidden="true">{selectedChat.avatar}</span>
+              <div className="contact-heading">
+                <h2>{selectedChat.name}</h2>
+                <p>Direct message</p>
               </div>
-              <div className="flex gap-4 items-center">
-                <button className="bg-white bg-opacity-10 border border-slate-600 border-opacity-40 rounded-full p-2.5 text-lg cursor-pointer opacity-70 hover:opacity-100 transition-all hover:bg-opacity-20">📞</button>
-                <button className="bg-white bg-opacity-10 border border-slate-600 border-opacity-40 rounded-full p-2.5 text-lg cursor-pointer opacity-70 hover:opacity-100 transition-all hover:bg-opacity-20">📹</button>
-                <button className="bg-white bg-opacity-10 border border-slate-600 border-opacity-40 rounded-full p-2.5 text-lg cursor-pointer opacity-70 hover:opacity-100 transition-all hover:bg-opacity-20">⋮</button>
-              </div>
+            </header>
+            <div className="conversation-scroll" role="log" aria-label="Messages" aria-busy={loadingMessages}>
+              {loadingMessages ? (
+                <p className="conversation-note" role="status">Loading messages…</p>
+              ) : visibleMessages.length === 0 && !requestError ? (
+                <div className="conversation-empty"><span aria-hidden="true">✦</span><h3>Start the conversation</h3><p>Say hello to {selectedChat.name}.</p></div>
+              ) : visibleMessages.map((message, index) => {
+                const own = message.senderId === (user?._id || user?.id);
+                const timestamp = message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+                return <Message key={message._id || index} text={message.message || message.text} own={own} timestamp={timestamp} />;
+              })}
+              <div ref={endOfMessages} />
             </div>
-
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-3 scroll-smooth">
-              {messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-4 text-slate-500">
-                  <div className="text-8xl opacity-40 animate-bounce">{selectedChat.avatar}</div>
-                  <p className="text-base font-light">Start a conversation with {selectedChat.name.split('-')[0]}</p>
-                </div>
-              ) : (
-                messages.map((msg, idx) => {
-                  const isOwn = msg.senderId === (user?._id || user?.id);
-                  const formattedTime = msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-                  return (
-                    <Message 
-                      key={msg._id || idx} 
-                      text={msg.message || msg.text} 
-                      own={isOwn} 
-                      timestamp={formattedTime} 
-                    />
-                  );
-                })
-              )}
-            </div>
-
-            {/* Input Box */}
-            <InputBox sendMessage={sendMessage} />
+            {requestError && <p className="chat-error" role="alert">{requestError}</p>}
+            <InputBox key={selectedChat.id} sendMessage={sendMessage} />
           </>
         ) : (
-          <div className="flex flex-col items-center justify-center h-full gap-6 text-slate-500">
-            <div className="text-9xl opacity-20">💬</div>
-            <h2 className="text-2xl font-light">Select a chat to start messaging</h2>
-            <p className="text-sm">Choose from your chats or start a new conversation</p>
+          <div className="conversation-empty conversation-welcome">
+            <span aria-hidden="true">↗</span>
+            <p className="chat-eyebrow">Messages</p>
+            <h2>Start with a hello.</h2>
+            <p>Pick a contact to open a conversation.</p>
           </div>
         )}
-      </div>
-    </div>
+      </section>
+    </main>
   );
 };
 

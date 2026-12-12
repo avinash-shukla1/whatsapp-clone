@@ -51,7 +51,7 @@ const Login = () => {
   }
 
   // Enforce Phone Login directly
-  return <PhoneLogin onBack={() => {}} onNext={handlePhoneNext} />;
+  return <PhoneLogin onNext={handlePhoneNext} />;
 };
 
 export default Login;
